@@ -1,0 +1,54 @@
+name: Tenant Onboarding
+
+on:
+  push:
+    paths:
+      - tenants.yaml
+
+jobs:
+  onboard:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure AWS
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-west-2
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+
+      - name: Terraform Init
+        working-directory: terraform
+        run: terraform init
+
+      - name: Terraform Apply
+        working-directory: terraform
+        run: |
+          terraform apply \
+            -auto-approve \
+            -var="tenant_name=acme-corp" \
+            -var="db_name=acme_corp" \
+            -var="namespace=acme-corp"
+
+      - name: Configure kubectl
+        run: |
+          aws eks update-kubeconfig \
+            --region us-west-2 \
+            --name tenant-platform
+
+      - name: Deploy Kubernetes Resources
+        run: |
+          kubectl apply -k kubernetes/
+
+      - name: Create PR
+        uses: peter-evans/create-pull-request@v6
+        with:
+          title: "Tenant onboarding changes"
+          commit-message: "Add tenant resources"
+          branch: tenant-onboarding

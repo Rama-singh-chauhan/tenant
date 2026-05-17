@@ -1,0 +1,4 @@
+tenants:
+  - name: acme-corp
+    db_name: acme_corp
+    namespace: acme-corp

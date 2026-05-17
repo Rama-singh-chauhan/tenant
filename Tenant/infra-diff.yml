@@ -1,0 +1,41 @@
+name: Infra Diff
+
+on:
+  pull_request:
+
+jobs:
+  diff:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PR branch
+        uses: actions/checkout@v4
+
+      - name: Install Kustomize
+        run: |
+          curl -s https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh | bash
+          sudo mv kustomize /usr/local/bin/
+
+      - name: Build PR manifests
+        run: |
+          mkdir pr
+          kustomize build kubernetes > pr/output.yaml
+
+      - name: Checkout Main
+        run: |
+          git fetch origin main
+          git checkout origin/main
+
+      - name: Build Main manifests
+        run: |
+          mkdir main
+          kustomize build kubernetes > main/output.yaml
+
+      - name: Generate Diff
+        run: |
+          diff -u main/output.yaml pr/output.yaml > diff.txt || true
+
+      - name: Post PR Comment
+        uses: marocchino/sticky-pull-request-comment@v2
+        with:
+          path: diff.txt
